@@ -1,6 +1,6 @@
 # Martins lommerådgiver
 
-Svar på de økonomiske spørgsmål, venner og familie oftest stiller: bolig, lån, budget, pension og mere. Med dine egne tal og danske satser for 2026.
+Svar på de økonomiske spørgsmål, venner og familie oftest stiller: bolig, lån, budget, pension og mere. Med dine egne tal og danske satser for 2027.
 
 Åbn den her: https://martinnorby1.github.io/Lommer-dgiver/
 
