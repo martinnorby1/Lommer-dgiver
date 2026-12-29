@@ -876,7 +876,7 @@ body:has(#dock:not([hidden])) .tabs{ display:none; }
   *{ print-color-adjust:exact; -webkit-print-color-adjust:exact; }
 }
 </style>
-</head>
+<style>.p27{margin:14px auto;padding:16px;border:1px solid var(--line);border-radius:20px;text-align:left;color:var(--ink);background:color-mix(in srgb,#58ab87 6%,transparent);line-height:1.45;overflow-wrap:anywhere}.p27 h2,.p27 p{margin:6px 0 12px}.p27 small,#shortChoice small{display:block;color:var(--muted);font-size:.84rem;margin-top:5px}.p27 summary,.mini27{cursor:pointer;font-weight:700;font-size:1rem;min-height:44px}.p27 summary{padding:10px 0}.mini27{background:#115b4c;color:white;border:0;border-radius:14px;padding:10px 15px}.store27,.tip27{display:flex;align-items:center;gap:12px;justify-content:space-between;font-size:.92rem}.store27{flex-wrap:wrap;padding:10px 14px}.tip27{color:inherit;text-align:left;background:none;border:0;border-top:1px solid var(--line);width:100%;padding:14px 0;justify-content:flex-start}.tip27 b{background:#cfeddd;color:#134934;padding:5px 11px;border-radius:30px}.grid27{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:12px;margin:12px 0}.grid27 label{display:flex;flex-direction:column;justify-content:flex-end;font-size:.94rem}.grid27 input,.grid27 select{font:inherit;font-size:16px;background:transparent;color:inherit;width:100%;min-width:0;border:1px solid var(--muted);border-radius:12px;padding:10px;margin-top:5px;min-height:46px}.out27{padding:14px;border-radius:14px;background:#124c41;color:white;margin:10px 0}.out27 small{color:#d9f6ec}.out27 p{margin:4px 0 0}.p27 progress{display:block;width:100%;accent-color:#248967;margin:8px 0}#shortChoice:not(:empty){text-align:center;margin:10px 0}#shortChoice small{color:inherit}.p27 button:focus-visible{outline:3px solid #cb852f}#plan27{max-width:760px;margin:auto} </style></head>
 <body>
 
 <main class="wrap" id="app"></main>
@@ -908,7 +908,7 @@ function kom(){ return KOMMUNER.find(x=>x.n===S.komNavn)||SNIT; }
 
 /* ============ Tilstand ============ */
 const DEF = {
-  mine:{}, last:null,
+  mine:{}, last:null, pens2:4,pensArb2:8,atp1:99,atp2:99,kirke2:1,fAar2:1985,tilskud:0,
   komNavn:"", kirke:1, voksne:2, pens:4, pensArb:8, sit:null,
   loen1:42000, loen2:36000, art1:"loen", art2:"loen", harBO:"nej", boern:1, opsparing:350000, pris:3500000, type:"hus", laantype:"fast", drift:3500, andre:9000,
   boligNu:9000, spar12:0,
@@ -928,12 +928,12 @@ const DEF = {
   givere:2, gBoern:2, gBarnebarn:0, gSvig:0, gBeloeb:100000,
   husleje:11000, prisStig:2, lejeAar:7, alt:5
 };
-let S = Object.assign({}, DEF);
-try{ const s = JSON.parse(localStorage.getItem("mlr-v1")||"null"); if(s && typeof s==="object") S = Object.assign({}, DEF, s); }catch(e){}
+let persist=false; let S = Object.assign({}, DEF);
+try{ const s = JSON.parse(localStorage.getItem("mlr-v1")||"null"); if(s && typeof s==="object") { S = Object.assign({}, DEF, s); persist=true; } }catch(e){}
 // Svar gemt med en ældre udgave: opdatér renter og kurser, som brugeren ikke selv har skrevet
 if(S.aarg!==20272){ ["fastR","f5R","f3R","f1R","fkortR","frihedR","nRente","nKurs","aRente"].forEach(k=>{ if(!(S.known&&S.known[k])||(S.est&&S.est[k])) S[k]=DEF[k]; }); S.aarg=20272; }
 S.mine=Object.assign({},S.mine||{}); S.kirke=S.kirke?1:0;
-function save(){ try{ localStorage.setItem("mlr-v1", JSON.stringify(S)); }catch(e){} }
+function save(){ if(!persist)return; try{ localStorage.setItem("mlr-v1", JSON.stringify(S)); }catch(e){} }
 
 /* ============ Formatering ============ */
 const nf = (n,d=0)=> Number(n).toLocaleString("da-DK",{minimumFractionDigits:d,maximumFractionDigits:d});
@@ -948,25 +948,25 @@ const esc = s => String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&g
 /* ============ Økonomi-motor ============ */
 function kk(){ const k=kom(); return (k.k + (S.kirke?k.c:0))/100; }
 // Enlig forsørger: kun når brugeren selv har svaret, at der er én voksen og børn
-function enligF(){ return K().voksne===true && K().boern===true && S.voksne==1 && S.boern>0; }
+function enligF(){return K().tilskud===true&&!E().tilskud&&S.tilskud==1&&S.voksne==1&&S.boern>0;}
 // Arbejdsgiverens pensionsbidrag. Kendes det ikke, bruger jeg det typiske: dobbelt så meget som ens eget
 function arbPct(p){ return K().pensArb===true ? S.pensArb : p*2; }
 function tilFp(){ return K().fAar===true ? fpAlder(S.fAar)-(thisYear-S.fAar) : 99; }
 function mellemSats(){ return Math.max(0,Math.min(R.mellem, R.loft-R.bund-kom().k/100)); }  // skatteloftet (kirkeskat tæller ikke med)
 // art: løn, egen virksomhed, pension eller ydelse. Kun arbejde giver AM-bidrag, beskæftigelsesfradrag og jobfradrag
 const arbejde=a=>!a||a==="loen"||a==="selv", ansat=a=>!a||a==="loen";
-function skat(brutto, pensPct, art){
-  const p=ansat(art)?(pensPct||0):0, pens=brutto*p/100, atp=ansat(art)&&brutto>=120000?R.atp:0;
+function skat(brutto, pensPct, art,second=false){
+  const p=ansat(art)?(pensPct||0):0, pens=brutto*p/100, atp=ansat(art)?Math.min(Math.max(0,brutto-pens),12*(second?S.atp2:S.atp1)):0;
   const ai=Math.max(0,brutto-pens-atp), am=arbejde(art)?ai*R.am:0, pi=ai-am;
-  const ind=ansat(art)?(pens+brutto*arbPct(p)/100)*(1-R.am):0, grl=arbejde(art)?ai+ind+atp*3:0;            // pensionsindbetalinger tæller med i grundlaget
+  const ind=ansat(art)?(pens+brutto*(second?(K().pensArb2?S.pensArb2:p*2):arbPct(p))/100)*(1-R.am):0, grl=arbejde(art)?ai+ind+atp*3:0;            // pensionsindbetalinger tæller med i grundlaget
   const besk=Math.min(grl*R.besk,R.beskMax), job=Math.min(Math.max(0,grl-R.jobGr)*R.job,R.jobMax);
-  const enl=enligF()?Math.min(grl*R.enlig,R.enligMax):0;
-  const ep=Math.min(ind,R.epMax)*(tilFp()<=15?R.epKort:R.epLang);
-  const kommune=kk()*Math.max(0,pi-besk-job-enl-ep-R.pf), bund=R.bund*Math.max(0,pi-R.pf);
+  const enl=!second&&enligF()?Math.min(grl*R.enlig,R.enligMax):0;
+  const birth=second?"fAar2":"fAar", years=K()[birth]&&!E()[birth]?fpAlder(S[birth])+Number(S[birth])-thisYear:99, senior=years>=1&&years<=5?Math.min(38100,grl*.085):0; const ep=Math.min(ind,R.epMax)*(years<=15?R.epKort:R.epLang);
+  const kommune=(second?(kom().k+(S.kirke2?kom().c:0))/100:kk())*Math.max(0,pi-besk-job-enl-ep-senior-R.pf), bund=R.bund*Math.max(0,pi-R.pf);
   const mellem=mellemSats()*Math.max(0,pi-R.mellemGr), top=R.top*Math.max(0,pi-R.topGr), tt=R.tt*Math.max(0,pi-R.ttGr);
-  return {brutto,pens,atp,ai,am,pi,besk,job,enl,ep,kommune,bund,mellem,top,tt,stat:bund+mellem+top+tt,netto:pi-kommune-bund-mellem-top-tt};
+  return {senior,brutto,pens,atp,ai,am,pi,besk,job,enl,ep,kommune,bund,mellem,top,tt,stat:bund+mellem+top+tt,netto:pi-kommune-bund-mellem-top-tt};
 }
-const hNetto=()=>(skat(S.loen1*12,S.pens,S.art1).netto+(S.voksne==2?skat(S.loen2*12,S.pens,S.art2).netto:0))/12;
+const hNetto=()=>(skat(S.loen1*12,S.pens,S.art1).netto+(S.voksne==2?skat(S.loen2*12,S.pens2,S.art2,true).netto:0))/12;
 function marginal(brutto,pensPct,art){ const a=skat(brutto,pensPct,art), b=skat(brutto+12000,pensPct,art); return 1-(b.netto+b.pens-a.netto-a.pens)/12000; }
 // Hvad 100 kr. indbetalt på ratepension sparer i skat (af beløbet efter AM-bidrag)
 function pensFradrag(t){ return kk()+R.bund+(t.pi>R.mellemGr?mellemSats():0)+(t.pi>R.topGr?R.top:0)+(t.pi>R.ttGr?R.tt:0); }
@@ -1101,8 +1101,8 @@ const F = {
   art2:{t:"seg",l:"Hvad lever din partner af?",o:[["loen","Løn"],["pension","Pension"],["ydelse","Dagpenge, SU eller anden ydelse"],["selv","Egen virksomhed"]],show:()=>S.voksne==2},
   loen1:{t:"n",get l(){ return {pension:"Hvad får du i pension om måneden før skat?",ydelse:"Hvad får du om måneden før skat?",selv:"Hvad tjener du om måneden før skat?"}[artBrugt(1)]||"Hvad er din månedsløn før skat?"; },u:"kr.",min:0,max:150000,st:500,get h(){ return {pension:"Læg folkepension og dine egne pensioner sammen.",selv:"Overskuddet i virksomheden om året før skat, delt med 12."}[artBrugt(1)]||"Står på lønsedlen. Med dit eget pensionsbidrag, men uden arbejdsgiverens."; }},
   loen2:{t:"n",get l(){ return {pension:"Hvad får din partner i pension om måneden før skat?",ydelse:"Hvad får din partner om måneden før skat?",selv:"Hvad tjener din partner om måneden før skat?"}[artBrugt(2)]||"Hvad er din partners månedsløn før skat?"; },u:"kr.",min:0,max:150000,st:500,show:()=>S.voksne==2},
-  pens:{t:"n",l:"Hvor meget betaler du selv ind på pension?",u:"% af lønnen",min:0,max:20,st:0.5,h:"Typisk 4 %, hvis din arbejdsgiver betaler resten.",show:()=>ansat(S.art1)},
-  pensArb:{t:"n",l:"Hvor meget betaler din arbejdsgiver til din pension?",u:"% af lønnen",min:0,max:25,st:0.5,h:"Står på lønsedlen. Typisk dobbelt så meget som din egen del. Det tæller med, når dine fradrag bliver regnet ud.",show:()=>ansat(S.art1)},
+  pens:{t:"n",l:"Hvor meget betaler du selv ind på pension?",u:"% af lønnen",min:0,max:20,st:0.5,d:2,h:"Typisk 4 %, hvis din arbejdsgiver betaler resten.",show:()=>ansat(S.art1)},
+  pensArb:{t:"n",l:"Hvor meget betaler din arbejdsgiver til din pension?",u:"% af lønnen",min:0,max:25,st:0.5,d:2,h:"Står på lønsedlen. Typisk dobbelt så meget som din egen del. Det tæller med, når dine fradrag bliver regnet ud.",show:()=>ansat(S.art1)},
   boern:{t:"step",l:"Hvor mange børn bor hjemme?",min:0,max:6},
   opsparing:{t:"n",l:"Hvor meget af jeres opsparing kan I bruge til købet?",u:"kr.",min:0,max:3000000,st:10000},
   pris:{t:"n",l:"Hvad koster boligen?",u:"kr.",min:500000,max:15000000,st:50000},
@@ -1247,14 +1247,14 @@ tool({id:"loen",ord:["Marginalskat","AM-bidrag","Mellemskat","Skatteloft","Jobfr
   else if(arb) body+=`<p>Du betaler ikke mellemskat. Den kommer først, når din løn efter pension og AM-bidrag er over ${krx(R.mellemGr)} om året. Det svarer til en månedsløn på ca. ${kr(R.mellemGr/(1-R.am)/12/(1-(an?S.pens:0)/100))}${an?" med din pension":""}.</p>`;
   if(t.pi>R.mellemGr) body+=`<p>Bliver skatteaftalen fra november vedtaget, stiger grænsen for mellemskat til ${krx(REFORM.mellemGr)}. For dig er det ca. ${kr((Math.min(t.pi,REFORM.mellemGr)-R.mellemGr)*mellemSats())} mindre i skat i 2027.</p>`;
   if(arb) body+=`<p>Har du mere end 24 km til og fra arbejde om dagen, har du ret til befordringsfradrag. Det er ${nf(R.km,2)} kr. pr. km i 2027 for kørsel over 24 km. Mange glemmer det.</p>`;
-  if(arb&&tilFp()<=2) body+=`<p>Er du mindre end to år fra folkepensionsalderen eller over den, kan du få et ekstra beskæftigelsesfradrag til seniorer på op til ${krx(38100)} i 2027. Det er ikke med her, så du kan have mere til dig selv, end jeg viser.</p>`;
+  if(t.senior) body+="<p>Jeg har medregnet "+krx(t.senior)+" i seniorfradrag om året. Det er fradraget før skatteværdi.</p>";
   const lav=[...KOMMUNER].sort((x,y)=>(x.k+(S.kirke?x.c:0))-(y.k+(S.kirke?y.c:0)))[0];
   return {tone:"info", head:`Du får ca. <span class="num">${kr(md)}</span> udbetalt om måneden.`, short:`Ca. ${kr(md)} udbetalt om måneden`, body,
    stats:[["Udbetalt om året",kr(t.netto)],["Skat og AM-bidrag i alt",pct(skatPct*100),an?"af din løn før skat":"af det, du får før skat"],["Af de næste 1.000 kr. beholder du"+(t.pens?" eller sparer op til pension":""),kr(1000*(1-m))],["Skat af de næste kroner (marginalskat)",pct(m*100)],["Kommuneskat"+(k.n?" i "+k.n:""),pct(k.k,2),`Lavest er ${lav.n} med ${pct(lav.k,2)}`]],
    m:["udbetalt om måneden",md,1],
    chart:{h:"Hvor pengene går hen",html:hbars([{l:"Til dig",v:md},{l:"Kommune- og kirkeskat",v:t.kommune/12,c:"c3"},{l:"Statsskat",v:t.stat/12,c:"c3"},{l:"AM-bidrag",v:t.am/12,c:"c3"},{l:"Din pension og ATP",v:(t.pens+t.atp)/12,c:"c2"}].filter(x=>x.v>0))},
    rule:"Se på, hvor meget du beholder af de næste 1.000 kr., du tjener. Det tal afgør, hvor meget overarbejde, pension og fradrag er værd for dig.",
-   fine:`${skatNote()} ${arb?`Med er personfradrag, beskæftigelsesfradrag (${krx(t.besk)}), jobfradrag (${krx(t.job)}), ekstra pensionsfradrag (${krx(t.ep)}), skatteloftet${an?" og ATP på 99 kr. om måneden":""}.`:"Med er personfradrag og skatteloftet."} Ikke med: seniorfradrag, befordring, fagforening, rentefradrag, frynsegoder og feriepenge. Pensionen er regnet som ratepension eller livrente. Din forskudsopgørelse har altid det endelige tal.`};
+   fine:`${skatNote()} ${arb?`Med er personfradrag, beskæftigelsesfradrag (${krx(t.besk)}), jobfradrag (${krx(t.job)}), ekstra pensionsfradrag (${krx(t.ep)}), skatteloftet${an?" og ATP på ${krx(t.atp/12)} om måneden":""}.`:"Med er personfradrag og skatteloftet."} Seniorfradrag beregnes ved 1–5 år til folkepension ud fra oplyst fødselsår. Ikke med: befordring, fagforening, rentefradrag, frynsegoder og feriepenge. Pensionen er regnet som ratepension eller livrente. Sammenlign med din forskudsopgørelse. Årsopgørelsen viser din endelige skat.`};
  }});
 
 /* 2. Bolig */
@@ -1279,7 +1279,7 @@ function bolig(pris, tillaeg){
   let udbet=0,prov=0,bank=0,realk=0,pant=0;
   for(let i=0;i<5;i++){ udbet=Math.max(0,S.opsparing-omk-pant); prov=Math.min(pris*0.8,Math.max(0,pris-udbet)); bank=Math.max(0,pris-udbet-prov); realk=prov/kurs;
     pant=(realk>0?op100(realk*R.pant)+R.pantFast:0)+(bank>0?op100(bank*R.pant)+R.pantFast:0); }
-  const ltv=prov/pris, bid=bidrag(ltv*100,lt,valgtInst())/100;
+  const ltv=pris>0?prov/pris:0, bid=bidrag(ltv*100,lt,valgtInst())/100;
   const a1=amort(realk,rr,30,12), b1=amort(bank,R.bankRente+tillaeg,20,12);
   const bidr=realk*bid, renter=a1.renter+b1.renter+bidr, frad=renter*fradragPct(renter);
   const grundlag=pris*0.8, evs=Math.min(grundlag,R.evsGr)*R.evs+Math.max(0,grundlag-R.evsGr)*R.evsHoj;
@@ -1860,7 +1860,7 @@ function qFoto(id,stor){ const t=T[id], done=typeof missing==="function"&&!missi
 function qGruppe(ids,stor,top){ if(top!==undefined){ brugt.clear(); brugt.add(top); } const r=stor?ids.slice(1):ids; return (stor?qFoto(ids[0],true):"")+(r.length?`<div class="qfl">${r.map(k=>qFoto(k)).join("")}</div>`:""); }
 function introVid(){ return `<details class="intro" id="intro"><summary><img class="thumb" src="lommeraadgiver-intro.jpg" alt="" onerror="this.closest('details').hidden=true"><span class="it"><b>Se, hvad den kan</b><span>Introvideo · 1 minut. Kan ses uden lyd.</span></span><span class="play" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z"/></svg></span></summary><video src="lommeraadgiver-intro.mp4" poster="lommeraadgiver-intro.jpg" controls playsinline preload="none" aria-label="Introvideo: Sådan bruger du Martins lommerådgiver"></video></details>`; }
 const SYN={frihed:"jyske frihed",lånetyper:"variabel",lånetype:"variabel",omlægge:"omlæg",omlægning:"omlæg",råd:"budget buffer",presset:"budget gæld",totalkredit:"institut",nykredit:"institut",jyske:"institut",nordea:"institut",realkredit:"realkredit",danske:"institut",institut:"institut",bank:"bank",bankmøde:"bank",møde:"banken",gebyr:"gebyr",forhandle:"forhandl",forhandling:"forhandl",lånesagsgebyr:"gebyr",efterfinansiering:"banklån",banklån:"banklån",budget:"budget",overblik:"budget",rådighed:"budget",tilbage:"budget",udgifter:"budget",forbrug:"budget",barsel:"budget",skilsmisse:"budget",hus:"bolig",huset:"bolig",lejlighed:"bolig",bolig:"bolig",villa:"bolig",realkredit:"rente lån omlæg",lån:"lån gæld rente",laan:"lån",rente:"rente",skat:"skat løn",løn:"løn udbetalt",penge:"opsparing",spare:"opsparing",opsparing:"opsparing",aktier:"aktiesparekonto opsparing",barn:"barn børn",børn:"barn børn",baby:"barn",bil:"bil",leasing:"lease",gæld:"gæld",kreditkort:"gæld",arv:"gave arv",gave:"gave",pension:"pension",efterløn:"pension",buffer:"buffer",nødopsparing:"buffer",leje:"leje"};
-function findQ(term){
+function exactMatches(term){
   const words=term.split(/\s+/).filter(Boolean); if(!words.length) return [];
   return Object.keys(T).filter(k=>{ const hay=[T[k].q,T[k].sub,T[k].grp,T[k].intro,...(T[k].ord||[])].join(" ").toLocaleLowerCase("da");
     return words.every(w=>hay.includes(w) || (SYN[w]||"").split(" ").filter(Boolean).some(x=>hay.includes(x)) || Object.keys(SYN).some(k2=>k2.startsWith(w)&&w.length>=3&&SYN[k2].split(" ").some(x=>hay.includes(x)))); });
@@ -1882,10 +1882,10 @@ function home(){
   const nu=tid(), ud=udsigt(), vejr=ud.length?VEJR[ud[0].tone]:"sun";
   app.innerHTML=`<div class="fade">
   <section class="hero" data-t="${nu}">${scene(vejr,nu)}${brand()}<h1>${greet()}. Hvad kan jeg hjælpe dig med?</h1><img class="h-cut" src="${MARTIN_CUT}" alt="Illustration af Martin" width="300" height="300"></section>
-  <section class="finder"><label for="findQuestion">Søg efter et emne</label><div class="fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.500 15.500 21 21"/></svg><input type="search" id="findQuestion" placeholder="Spørg om hus, løn, gæld …" autocomplete="off" enterkeyhint="search"></div><div id="matches" class="qlist"></div></section>
+  <section class="finder"><label for="findQuestion">Søg efter et emne</label><div class="fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.500 15.500 21 21"/></svg><input type="search" id="findQuestion" placeholder="Fx har vi råd til et hus til 3,5 mio.?" autocomplete="off" enterkeyhint="search"></div><div id="matches" class="qlist"></div></section>
   ${ud.length?udsigtHtml(ud):S.last&&T[S.last]?`<button class="cont" type="button" data-go="${S.last}"><span><small>Fortsæt, hvor du slap</small><b>${esc(duQ(T[S.last].q,S.last))}</b></span>${chev}</button>`:""}
   ${ud.length||S.last||Object.keys(K()).length?`<div class="restart"><button type="button" id="restart">${OMI}<span>Start helt forfra</span></button></div>`:""}
-  <div id="directory"><h2 class="skjult">Hvad fylder i din økonomi lige nu?</h2>
+  <div id="plan27"></div><div id="directory"><h2 class="skjult">Hvad fylder i din økonomi lige nu?</h2>
   <div class="tiles">${SIT.slice(0,4).map((s,i)=>`<button type="button" class="tile t${i+1}${i===0||i===3?" w":""}" data-sit="${s.id}">${fotoIm(FLISE[s.id])}<b>${esc(s.t)}</b><span>${esc(s.d)}</span></button>`).join("")}</div>
   <div class="fler"><details class="more"><summary><span>Flere situationer</span><small>${SIT.length-4} mere</small></summary><div class="qfl">${SIT.slice(4).map(s=>`<button type="button" class="qf" data-sit="${s.id}"><span class="im">${fotoIm(SITF[s.id])}</span><span class="qt"><b>${esc(s.t)}</b><small>${esc(s.d)}</small></span><span class="ar">${chev}</span></button>`).join("")}</div></details>
   <details class="more"><summary>Se alle ${Object.keys(T).length} spørgsmål</summary>${order.filter(g=>groups[g]).map(g=>`<div class="grp">${esc(g)}</div><div class="qlist">${groups[g].map(qItem).join("")}</div>`).join("")}</details></div></div>
@@ -1926,19 +1926,19 @@ function home(){
     </ul>
     <p>Pejlemærker for buffer, rådighedsbeløb og løbende udgifter til boligen er mine egne skøn. Fotos: Adobe Stock.</p>
   </div></details>
-  <details class="box"><summary>Dine tal er dine egne</summary><div class="in"><p>Det, du skriver, bliver gemt i browseren på din egen enhed, så du kan fortsætte senere. Jeg kan ikke se det, og det bliver ikke sendt nogen steder hen.</p><p>Vil du slette det hele, så tryk på "Start helt forfra" på forsiden. Bruger du en andens telefon eller computer, så gør det, når du er færdig.</p></div></details>
+  <details class="box"><summary>Dine tal er dine egne</summary><div class="in"><p>Når du vælger ”Husk mine svar”, gemmes de i denne browser. I privat tilstand forsvinder svarene, når siden genindlæses. Tidligere gemte svar bevares, indtil du selv slår lagring fra. Jeg kan ikke se det, og det bliver ikke sendt nogen steder hen.</p><p>Vil du slette det hele, så tryk på "Start helt forfra" på forsiden. Bruger du en andens telefon eller computer, så gør det, når du er færdig.</p></div></details>
   <p class="disc">Her får du mine generelle svar ud fra de tal, du selv taster ind. Det er ikke personlig rådgivning, og jeg kender ikke hele din situation. Står du over for en stor beslutning, så tal med din bank eller en uvildig rådgiver, inden du skriver under.</p>
   </div>`;
   renderFields(document.getElementById("setF"),["komNavn","kirke"],true);
   const search=document.getElementById("findQuestion");
-  search.oninput=()=>{ const term=search.value.trim().toLocaleLowerCase("da"); const ids=findQ(term);
-    document.getElementById("matches").innerHTML=term?(ids.map(qItem).join("")||'<p class="none">Ingen spørgsmål fundet. Prøv et andet ord, fx bolig, løn eller pension.</p>'):""; };
+  planHome();search.oninput=()=>{ const term=search.value.trim().toLocaleLowerCase("da"); const ids=findQ(term);
+    document.getElementById("matches").innerHTML=term?(ids.map(qItem).join("")||'<p class="none">Ingen spørgsmål fundet. Prøv et andet ord, fx bolig, løn eller pension.</p>'):""; if(ids.length)offerAmount(term,ids[0]); };
   const iv=document.getElementById("intro"); if(iv) iv.addEventListener("toggle",()=>{ const v=iv.querySelector("video"); if(iv.open){ try{ v.play().catch(()=>{}); }catch(e){} } else v.pause(); });
   const rs=document.getElementById("restart"); let armT;
   if(rs) rs.onclick=()=>{
     if(!rs.classList.contains("arm")){ rs.classList.add("arm"); rs.lastChild.textContent="Tryk igen for at slette alle dine tal"; clearTimeout(armT);
       armT=setTimeout(()=>{ rs.classList.remove("arm"); rs.lastChild.textContent="Start helt forfra"; },4000); return; }
-    S=Object.assign({},DEF,{mine:{},last:null,sit:null,vis:{},known:{},est:{},aarg:20272}); try{ localStorage.removeItem("mlr-v1"); }catch(e){}
+    persist=false;S=Object.assign({},DEF,{mine:{},last:null,sit:null,vis:{},known:{},est:{},aarg:20272}); try{ localStorage.removeItem("mlr-v1"); }catch(e){}
     home(); window.scrollTo(0,0); toast("Alt er nulstillet. Du starter forfra.");
   };
 }
@@ -1985,14 +1985,27 @@ function K(){ return S.known||(S.known={}); }
 function E(){ return S.est||(S.est={}); }
 // Felter, hvor Martin kan foreslå et skøn, hvis man ikke kender tallet
 const ESTFN = { pensArb:()=>S.pens*2, mad:()=>2800*S.voksne+1600*S.boern };
-function estVal(k){ return k==="pensArb"?S.pens*2:ESTFN[k]?Math.round(ESTFN[k]()/250)*250:DEF[k]; }
-const EST = { komNavn:1, fastKurs:1, pensArb:1, f5R:1, f3R:1, f1R:1, mad:1, drift:1, andre:1, bilTab:1, bilService:1, bilRente:1, gKurs:1, nKurs:1, omk:1, aop:1, fastR:1, fkortR:1, frihedR:1, stig:1,
+function estVal(k){ if(k==="pensArb2")return Math.min(25,S.pens2*2); return k==="pensArb"?Math.min(25,S.pens*2):ESTFN[k]?Math.round(ESTFN[k]()/250)*250:DEF[k]; }
+const EST = {atp1:1,atp2:1,pensArb2:1, komNavn:1, fastKurs:1, pensArb:1, f5R:1, f3R:1, f1R:1, mad:1, drift:1, andre:1, bilTab:1, bilService:1, bilRente:1, gKurs:1, nKurs:1, omk:1, aop:1, fastR:1, fkortR:1, frihedR:1, stig:1,
   prisStig:1, alt:1, pensPct:1, aRente:1, laanetid:1, oenskAlder:1, nRente:1 };
 const ESTLAB = { oenskAlder:"Når jeg kan få folkepension" };
 const NONE = { d1:1, d2:1, d3:1, d4:1, andenGaeld:1, gaeldMd:1, spar12:1 };       // gæld: "Har ingen"
+Object.assign(F,{
+tilskud:{t:"seg",l:"Modtager du ekstra børnetilskud som enlig forsørger?",o:[[1,"Ja"],[0,"Nej eller usikker"]],show:()=>S.voksne==1&&S.boern>0&&arbejde(S.art1)},
+atp1:{t:"n",l:"Dit eget månedlige ATP-bidrag på lønsedlen",min:0,max:500,st:1,u:"kr.",show:()=>ansat(S.art1)},
+atp2:{t:"n",l:"Din partners eget månedlige ATP-bidrag",min:0,max:500,st:1,u:"kr.",show:()=>S.voksne==2&&ansat(S.art2)},
+pens2:{...F.pens,l:"Hvor meget betaler din partner selv til pension?",show:()=>S.voksne==2&&ansat(S.art2)},
+pensArb2:{...F.pensArb,l:"Hvor meget betaler din partners arbejdsgiver til pension?",show:()=>S.voksne==2&&ansat(S.art2)},
+kirke2:{...F.kirke,l:"Er din partner medlem af folkekirken?",show:()=>S.voksne==2},
+fAar2:{...F.fAar,l:"Hvilket år er din partner født?",show:()=>S.voksne==2}
+});
+for(const id of ["budget","bolig","bankmoede"]){
+ const f=T[id].f; f.splice(f.indexOf("komNavn")+1,0,"#Din skat og pension","fAar","kirke","pens","pensArb","atp1","tilskud","fAar2","kirke2","pens2","pensArb2","atp2");
+}
+T.loen.f.push("atp1","fAar","voksne","boern","tilskud");
 const SKIP = { r1:()=>S.d1<=0, r2:()=>S.d2<=0, r3:()=>S.d3<=0, r4:()=>S.d4<=0 };
 function needed(id){ return T[id].f.filter(k=>k[0]!=="#" && !(F[k].show && !F[k].show()) && !(SKIP[k] && SKIP[k]())); }
-function missing(id){ return needed(id).filter(k=>K()[k]!==true); }
+function missing(id){return needed(id).filter(k=>K()[k]!==true && (!shortRun||!wiz||current!==id||shortKeys.includes(k)));}
 function mins(n){ const sek=n*15; return sek<60?"under 1 minut":"ca. "+Math.ceil(sek/60)+" "+(Math.ceil(sek/60)===1?"minut":"minutter"); }
 function groupOf(id,k){ const f=T[id].f; let g=""; for(const x of f){ if(x[0]==="#") g=x.slice(1); if(x===k) return g; } return g; }
 function fmtVal(k,v){ const f=F[k]; v=(v===undefined?S[k]:v);
@@ -2119,20 +2132,20 @@ const dybde=()=>{ try{ return (history.state&&history.state.i)||0; }catch(e){ re
 function etTilbage(id,til){ app.dataset.dir="back"; let p=null; while(hist.length>Math.max(0,til)){ p=hist.pop(); K()[p]=false; } save(); if(p) wizStep(id,p); else wizIntro(id); window.scrollTo(0,0); }
 addEventListener("popstate",()=>{ if(rydder){ rydder=false; return; } if(!wiz||!current||(location.hash||"").slice(1)!==current) return; const i=dybde(); if(i>hist.length+1){ history.back(); return; } if(i===hist.length+1) return; if(i<1){ const id=current; if(hist.length) while(hist.length){ K()[hist.pop()]=false; } save(); app.dataset.dir="back"; wizIntro(id); return; } etTilbage(current,i-1); });
 const dyb=on=>{ document.body.classList.toggle("dyb",on); tcol(); };
-function toolView(id){
+function toolView(id){ shortRun=false;
   current=id; S.last=id; scen=new Set(); hist=[]; save(); dock.hidden=true; if(io) io.disconnect();
   if(missing(id).length) wizIntro(id); else answerView(id);
 }
 const LAAS='<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>', URI='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.500"/><path d="M12 7.500V12l3 2"/></svg>';
-function wizIntro(id){ dyb(true); wiz=true;
+function wizIntro(id){ shortRun=false; dyb(true); wiz=true;
   const t=T[id], miss=missing(id), reuse=needed(id).filter(k=>K()[k]===true);
   app.innerHTML=`<div class="fade wiz wz-start"><div class="bar">${backBtn()}</div>
    <div class="wz-hello"><h1>${esc(duQ(t.q,id))}</h1><p>${esc(du(t.intro,id))}</p></div>
    <p class="wz-tal"><span>${TI.raad.replace("<svg","<svg width=22 height=22")}${miss.length===1?"Ét spørgsmål":"Cirka "+miss.length+" spørgsmål"}</span><span>${URI}${mins(miss.length).replace(/^./,c=>c.toUpperCase())}</span></p>
    ${reuse.length?`<details class="wz-reuse"${reuse.length<4?" open":""}><summary>Det ved jeg allerede fra dine andre svar</summary><ul>${reuse.map(k=>`<li><span>${esc(du(SHORTLAB(k),id))}</span><b>${esc(fmtVal(k))}</b></li>`).join("")}</ul><small>Du kan rette dem bagefter.</small></details>`:""}
-   <p class="wz-privacy">${LAAS}Dine svar bliver på din egen enhed.</p>
+   <div id="shortChoice"></div><p class="wz-privacy">${LAAS}Dine svar bliver på din egen enhed.</p>
    <div class="wz-foto">${fotoIm(TF[id])}<img class="ma" src="${MARTIN_CUT}" alt="" width="300" height="300"></div><div class="wz-nav"><button class="wz-primary" type="button" id="wzGo">Start</button></div></div>`; lang();
-  progP=0; land(null); bjaelke(); document.getElementById("wzGo").onclick=()=>{ app.dataset.dir="fwd"; const k=missing(id)[0], go=()=>{ wizStep(id); window.scrollTo(0,0); }; if(k&&F[k].t==="n") go(); else fotoSkift(app.querySelector(".wz-foto"),go,()=>landEl); };   // et talfelt skal have fokus med det samme, så tastaturet kommer frem
+  offerQuick(id);lang(); progP=0; land(null); bjaelke(); document.getElementById("wzGo").onclick=()=>{ app.dataset.dir="fwd"; const k=missing(id)[0], go=()=>{ wizStep(id); window.scrollTo(0,0); }; if(k&&F[k].t==="n") go(); else fotoSkift(app.querySelector(".wz-foto"),go,()=>landEl); };   // et talfelt skal have fokus med det samme, så tastaturet kommer frem
   window.scrollTo(0,0);
 }
 // Vejen hjem: Martin rykker frem på linjen, og nat bliver til dag over huset, ét skridt pr. svar
@@ -2154,7 +2167,7 @@ function svarFrem(id){ fotoSkift(app.querySelector(".wz-trin")&&landEl,()=>answe
 function wizStep(id, focusKey){ dyb(true); wiz=true;
   const t=T[id], miss=missing(id);
   const k = focusKey || miss[0];
-  if(!k){ svarFrem(id); return; }
+  if(!k){ if(shortRun){fillGaps(id); shortRun=false;save()} svarFrem(id); return; }
   skub();
   const f=F[k], total=hist.length+miss.length+(focusKey&&K()[focusKey]!==true&&!miss.includes(focusKey)?1:0), n=hist.length+1;
   const seen=K()[k]===false;  // besvaret før og åbnet igen: vis det gamle svar
@@ -2206,7 +2219,7 @@ function answerView(id){ dyb(false); if(wiz){ wiz=false; const n=dybde(); if(n>0
   const t=T[id]; current=id; (S.vis||(S.vis={}))[id]=1; save();
   app.innerHTML=`<div class="fade res"><div class="bar">${backBtn().replace('<span class="sp"></span>','<span class="sp"></span><button class="icon-btn" type="button" id="share">Del</button>')}</div>
    <section class="answer" id="answer" tabindex="-1" aria-live="polite"><span class="answer-start" aria-hidden="true"></span><div class="fy sv"><div class="wx" id="wx"></div><div class="sv-t himmel"><h1 class="tool-h">${esc(duQ(t.q,id))}</h1><div id="svTop"></div></div><i class="sv-luft"></i><div class="tale"><img class="tale-ma" src="${MARTIN_CUT}" alt="" width="300" height="300"><p class="konk" id="konk"></p><div id="maaler"></div></div></div><div class="lever" id="lever" hidden></div><div id="answerContent"></div></section>
-   <section id="answerMore" aria-label="Tallene bag svaret"></section>
+   <div id="basis"></div><section id="answerMore" aria-label="Tallene bag svaret"></section>
    <div class="vizs" id="viz"></div>
    <section class="whatif" id="whatif"><h3>Hvad nu hvis …?</h3><div class="fy hv-s"><div class="wx" id="hvWx"></div><div class="hv-t himmel" id="hvT" aria-live="polite"></div><p class="hv-k" id="hvK"></p></div><p class="wi-lead">Tryk på et eller flere scenarier.</p><div class="chips" id="chips"></div><div id="cmp"></div></section>
    <section class="recs" id="recs"></section>
@@ -2338,7 +2351,7 @@ function drawAnswer(first){
   try{ r=t.calc(); }catch(e){ console.error(e); r={tone:"obs",head:"Jeg kunne ikke regne på de tal. Prøv at rette dem lidt.",short:"Tjek dine tal",body:"",stats:[]}; }
   r=duR(r,current); r.head=fx(r.head); r.body=fx(r.body);
   const lab=(tone[r.tone]||tone.info)[1], rows=ledgerRows(current);
-  const ests=needed(current).filter(k=>E()[k]);
+  const ests=needed(current).filter(k=>E()[k]); showBasis(current);
   const wx=document.getElementById("wx"), m=meterFor(current); setWx(wx,r.tone,m); const ko=document.getElementById("konk"), kt=TONEC[r.tone]?r.tone:"info"; const gr=grund(r,m); if(ko.dataset.t!==kt+gr){ ko.dataset.t=kt+gr; ko.className="konk k-"+kt; ko.innerHTML=ikon(kt)+`<span>${esc(lab)}${gr?`<small>${esc(gr)}</small>`:""}</span>`; }
   const plain=x=>String(x||"").replace(/<[^>]*>/g,""), headTxt=plain(r.head);
   // Det store tal står øverst. Den sætning, der bare gentager tallet, udelades, når der er andet at sige.
@@ -2447,6 +2460,117 @@ function route(){ const h=(location.hash||"").slice(1); const d=depthOf(h); cons
     foerste=false; };
   fotoSkift(kilde,tegn,()=>{ if(!bak) return app.querySelector(STORT); const k=iBillede(kort()); return k&&(k.querySelector(".im")||k); });
 }
+
+let shortRun=false,shortKeys=[];
+const fastFields={
+budget:"voksne loen1 loen2 boern boligUdg",loen:"art1 loen1 pens komNavn",bolig:"voksne loen1 loen2 pris opsparing",bankmoede:"voksne loen1 loen2 pris opsparing",fastvar:"laan laanetid renteValg",omlaeg:"restgaeld gRente gKurs aarTilbage nRente",afdrag:"laan aRente laanetid",bil:"bilPris bilAar lFoerste lMd",gaeld:"d1 r1 betaling",buffer:"udg job harBuffer spar",opsparing:"start md aar risiko",boern:"barnAlder barnMd barnTil risiko",pension:"fAar loen1 pensNu pensPct",pensform:"voksne loen1 fAar pensIndk",gave:"givere gBoern gBeloeb",lejeeje:"husleje pris opsparing lejeAar"
+};
+function fillGaps(id){
+ for(const k of T[id].f){
+ if(k.startsWith("#")||K()[k]===true||!needed(id).includes(k))continue;
+ const neutral={boern:0,d2:0,d3:0,d4:0,gSvig:0,gBarnebarn:0,spar12:0};
+ S[k]=K()[k]===false?S[k]:(neutral[k]??estVal(k));K()[k]=true;E()[k]=true;
+ }
+}
+function offerQuick(id){
+ const box=document.getElementById("shortChoice");
+ shortKeys=fastFields[id].split(" ");
+ const list=missing(id);
+ if(list.length<=5||!list.some(k=>!shortKeys.includes(k))||!list.some(k=>shortKeys.includes(k)))return;
+ box.innerHTML='<button class="mini27" type="button">Hurtigt overslag · op til 5 svar</button><small>Resten anslår jeg. Vælg Start for alle spørgsmål.</small>';
+ box.querySelector("button").onclick=()=>{shortRun=true;hist=[];wizStep(id);window.scrollTo(0,0)};
+}
+function showBasis(id){
+ const el=document.getElementById("basis");if(!el)return;
+ const keys=needed(id), est=keys.filter(k=>E()[k]||!K()[k]), real=keys.length-est.length;
+ el.innerHTML='<div class="p27"><strong>'+(est.length?'Overslag · ':'')+real+' af '+keys.length+' svar er dine egne</strong><progress max="'+keys.length+'" value="'+real+'"></progress>'+
+ (est.length?'<details><summary>Se '+est.length+' skøn og standardvalg</summary>'+est.map(k=>'<p>'+esc(SHORTLAB(k))+'<br><b>'+esc(fmtVal(k))+'</b></p>').join("")+'</details><button class="mini27">Erstat skøn med mine svar</button>':'<small>Regnemodellen bruger stadig vejledende satser og forudsætninger.</small>')+
+ (["bolig","bankmoede"].includes(id)?'<p>Rådighedsgrænsen er mit pejlemærke. Banken vurderer også jeres faktiske forbrug og økonomiske historik.</p>':'')+'</div>';
+ if(est.length)el.querySelector("button").onclick=()=>{est.forEach(k=>K()[k]=false);save();hist=[];wizIntro(id);window.scrollTo(0,0)};
+}
+function suggestion27(term,id){
+ const key={loen:"loen1",bolig:"pris",bil:"bilPris",omlaeg:"restgaeld",fastvar:"laan"}[id];
+ const ms=[...term.matchAll(/\d+(?:[. ]\d{3})*(?:,\d+)?\s*(?:mio|million(?:er)?|tusind|k\b)?/gi)];
+ if(!key||ms.length!==1)return null;
+ const x=ms[0][0],amount=Math.round(parseFloat(x.replace(/[. ]/g,"").replace(",","."))*(/mio|million/i.test(x)?1e6:/tusind|k$/i.test(x)?1000:1));
+ if(amount<1000||amount<F[key].min||amount>F[key].max||!Number.isFinite(amount))return null;
+ return {key,amount};
+}
+function offerAmount(term,id){
+ const item=suggestion27(term,id); if(!item)return;
+ const btn=document.createElement("button");btn.type="button";btn.className="mini27";
+ btn.textContent="Brug "+krx(item.amount)+" som "+({loen1:"månedsløn før skat",pris:"boligpris",bilPris:"bilpris",restgaeld:"restgæld",laan:"lånebeløb"})[item.key];
+ btn.onclick=()=>{S[item.key]=item.amount;K()[item.key]=true;delete E()[item.key];save();location.hash=id};
+ document.getElementById("matches").prepend(btn);
+}
+function findQ(term){
+ const s=term.toLocaleLowerCase("da").replace(/\d+(?:[.,]\d+)*\s*(?:mio|millioner|kr|k\b)?/g," ").replace(/[^a-zæøå\s]/g," ").trim();
+ if(!s)return [];
+ const hits=[];
+ for(const [re,id] of [[/husleje|leje eller eje/,"lejeeje"],[/købe (et )?(hus|bolig|lejlighed)|råd til .*hus|boligkøb|hus til/,"bolig"],[/udbetalt|efter skat|nettoløn|lønseddel/,"loen"],[/lægge .*om|omlæg/,"omlaeg"],[/billån|lease|leasing|ny bil/,"bil"],[/afdragsfri/,"afdrag"],[/tilbage hver|rådighed|budget/,"budget"],[/gældfri|gældsfri|af med .*gæld/,"gaeld"],[/børneopsparing/,"boern"],[/gå på pension|trække mig/,"pension"],[/arbejdsløs|barsel|sygdom/,"budget"]])if(re.test(s))hits.push(id);
+ const words=s.split(/\s+/).filter(x=>x.length>2&&!/^(hvor|hvad|hvis|skal|hvorfor|hvordan|kan|med|min|mit|jeg|for|har|der|får|til|hvilken|vores|mig|det|den|måned|om|eller|mit|vil|har|som|når|før|efter|lidt|meget|tjen(er)?|måneden|kroner|dem|har|ved|kun|lettere|bedst|uden|bliver|man|også)$/.test(x));
+ const scores={};for(const x of words)for(const id of exactMatches(x))scores[id]=(scores[id]||0)+1;
+ return [...new Set([...hits,...exactMatches(s),...Object.keys(scores).sort((a,b)=>scores[b]-scores[a])])].slice(0,5);
+}
+function own27(k){return K()[k]===true&&!E()[k]}
+function tips27(){
+ const arr=[],add=(id,s)=>{if(!arr.some(x=>x.id===id))arr.push({id,s})};
+ const hasBudget=S.vis?.budget&&!missing("budget").length;
+ const b=hasBudget?budgetTal():null;
+ if(b&&b.tilbage<0)add("budget","Få dækket underskuddet på "+kr(-b.tilbage)+" om måneden først.");
+ if(S.vis?.gaeld){const top=[1,2,3,4].filter(i=>own27("d"+i)&&own27("r"+i)&&S["d"+i]>0).sort((a,b)=>S["r"+b]-S["r"+a])[0];if(top&&S["r"+top]>0)add("gaeld","Undersøg gælden med "+nf(S["r"+top],2)+" % i rente. Regn på ekstra afdrag efter minimumsbetalinger.");}
+ if(b&&b.udg>0&&own27("harBuffer")&&S.harBuffer<b.udg)add("buffer","Der mangler "+kr(b.udg-S.harBuffer)+" for at dække én måneds budgetterede udgifter.");
+ if(S.vis?.bolig&&!missing("bolig").length){const x=bolig(S.pris,2);if(x.raad<krav())add("bolig","Ved to procentpoint højere rente mangler der "+kr(krav()-x.raad)+" om måneden til mit pejlemærke ved boligkøb.");}
+ if(!b)add("budget","Få styr på dit månedlige overskud, før du binder flere penge.");
+ if(b&&needed("budget").some(k=>E()[k]))add("budget","Erstat de skønnede budgetposter med dine egne beløb.");
+ if(!own27("harBuffer"))add("buffer","Tjek hvor længe din opsparing rækker, hvis indkomsten falder.");
+ if(b&&b.tilbage>0)add("opsparing","Fordel de "+kr(b.tilbage)+" i månedligt overskud mellem uforudsete udgifter og opsparing.");
+ add("loen","Sammenlign udbetalingen med din lønseddel og kontrollér pension og ATP.");
+ add("pension","Se hvor stor en del af din løn pensionen kan erstatte.");
+ add("buffer","Prøv din buffer af med et større indkomsttab.");
+ return arr.slice(0,3)
+}
+function project27(cash,debt,monthly,paid,rate,interest,years){
+ const r=Math.pow(1+rate/100,1/12)-1;
+ for(let i=0;i<years*12;i++){
+ const due=debt*(1+interest/1200), out=Math.min(due,paid);
+ debt=due-out;cash=cash*(1+r)+monthly+paid-out;
+ }
+ return {cash,debt,total:cash-debt}
+}
+function planHome(){
+ const host=document.getElementById("plan27");
+ const ready=S.vis?.budget&&!missing("budget").length, b=ready?budgetTal():null;
+ const input=(key,label,val,max,step=1,min=0)=>'<label>'+label+'<input type="number" inputmode="decimal" id="z'+key+'" min="'+min+'" max="'+max+'" step="'+step+'" value="'+step===1?Math.round(val):Math.round(val*100)/100+'"></label>';
+ const est=ready&&needed("budget").some(k=>E()[k]);
+ host.innerHTML='<div class="p27 store27"><span id="saveLabel"></span><button class="mini27" id="storage27"></button></div>'+
+ (S.vis&&Object.keys(S.vis).length?'<section class="p27"><small>DIN ØKONOMI · 2027</small><h2>Martins tre råd</h2><p>Vejledende. Skøn fra dine svar tæller med.</p>'+tips27().map(({id,s},i)=>'<button class="tip27" data-go="'+id+'"><b>'+(i+1)+'</b><span>'+esc(s)+'<small>'+esc(T[id].grp)+' →</small></span></button>').join("")+'</section>':'')+
+ '<details class="p27" id="lab27"><summary>Hvad nu hvis min økonomi ændrer sig?</summary><p>Prøv et indkomsttab og en rentestigning samtidigt. Tallene her gemmes ikke.</p>'+
+ (ready?'<p>'+ (est?'Budget med skøn':'Dit budget')+' · '+krx(b.tilbage)+' tilbage pr. måned</p>':'<p>Start med dit budget eller skriv selv beløbene her.</p>')+
+ '<button class="mini27" data-go="budget">Åbn budget →</button><div class="grid27">'+
+ input("free","Tilbage pr. måned efter afdrag og udgifter (kr.)",b?b.tilbage:0,1e6,1,-1e6)+input("cash","Fri opsparing i dag (kr.)",own27("harBuffer")?S.harBuffer:0,1e9)+
+ input("debt","Restgæld med variabel rente (kr.)",0,1e9)+input("plus","Rentestigning i procentpoint",2,15,.25)+
+ '<label>Situation<select id="zcase"><option>Arbejdsløshed</option><option>Barsel</option><option>Sygdom</option></select></label>'+
+ input("loss","Fald i nettoløn efter ydelser pr. måned (kr.)",0,1e6)+input("time","Varighed i måneder",6,120)+'</div><div class="out27" id="shock27" aria-live="polite"></div><small>Indtast selv tabet for hver situation. Rentetillægget regnes på nuværende gæld før skatteværdi, uden ændrede afdrag.</small></details>'+
+ '<details class="p27"><summary>Min formue om 5, 10 og 20 år</summary><p>Samme startopsparing og gæld som i stresstesten. Fremskrivningen bruger normal rente og indkomst, uden det midlertidige tab.</p><div class="grid27">'+
+ input("save","Månedlig opsparing efter gældsydelse (kr.)",Math.max(0,b?b.tilbage:0),1e6)+input("ret","Årligt nettoafkast (%)",0,20,.25,-20)+input("pay","Månedlig gældsydelse inkl. rente (kr.)",0,1e6)+input("rate","Årlig lånerente (%)",0,30,.25)+'</div><div id="wealth27" aria-live="polite"></div><small>Nominelle beløb uden boligværdi og pension. Efter indfrielse går den frigjorte ydelse til opsparing. Afkastet er et skøn efter skat og omkostninger.</small></details>';
+ const $=k=>document.getElementById(k), v=k=>Number($("z"+k).value);
+ const mode=()=>{$("saveLabel").textContent=persist?"Gemmer på denne enhed":"Privat · svar gemmes ikke";$("storage27").textContent=persist?"Slå lagring fra":"Husk mine svar"};
+ mode();$("storage27").onclick=()=>{
+ if(persist){if(!confirm("Slet de gemte svar fra denne browser? Du kan fortsætte med dem i dette vindue, indtil siden genindlæses."))return;
+ try{localStorage.removeItem("mlr-v1")}catch(e){toast("Kunne ikke slette. Tjek browserens indstillinger.");return} persist=false;
+ }else{try{localStorage.setItem("mlr-v1",JSON.stringify(S));persist=true}catch(e){toast("Browseren tillader ikke lokal lagring.")}}mode()};
+ const losses=[0,0,0];let prev=0;
+ function calc(){
+ if($("zcase").selectedIndex!==prev){losses[prev]=v("loss");prev=$("zcase").selectedIndex;$("zloss").value=losses[prev]}
+ const valid=keys=>keys.split(" ").every(k=>{const el=$("z"+k);return el.value!==""&&el.validity.valid});
+ const delta=v("debt")*v("plus")/1200+v("loss"), left=v("free")-delta, gap=Math.max(0,-left*v("time")-v("cash"));
+ $("shock27").innerHTML=valid("free debt plus loss cash time")?'<strong>'+krx(left)+' tilbage pr. måned</strong><p>'+krx(delta)+' mindre end nu. '+(gap?'Der mangler '+krx(gap)+' efter brug af opsparingen.':'Efter '+v("time")+' måneder har du '+krx(v("cash")+left*v("time"))+' inkl. periodens overskud eller underskud.')+'</p>':'Tjek beløbene og varigheden.';
+ $("wealth27").innerHTML=valid("debt cash save pay rate ret")?'<p>Start · '+krx(v("cash"))+' i opsparing og '+krx(v("debt"))+' i gæld. Ret dem i stresstesten ovenfor.</p>'+(v("debt")&&v("pay")<=v("debt")*v("rate")/1200?'<b>Ydelsen nedbringer ikke gælden.</b>':'')+[5,10,20].map(y=>{const z=project27(v("cash"),v("debt"),v("save"),v("pay"),v("ret"),v("rate"),y);return '<div class="out27"><strong>'+y+' år · '+krx(z.total)+'</strong><small>Opsparing '+krx(z.cash)+' · Gæld '+krx(z.debt)+'</small></div>'}).join(""):'Kontrollér felterne og startbeløbene.';
+ }
+ host.addEventListener("input",calc);calc();
+}
+
 window.addEventListener("hashchange",route);
 function tcol(){ const m=document.getElementById("tc"), w=document.querySelector("#wx .sc"), h=document.querySelector(".hero .sc"); if(!m) return;   // statuslinjen får samme farve som fotoets øverste kant
   m.content= document.body.classList.contains("dyb")?(isDark()?"#0B3A31":"#0F5C4E") : w?{sun:"#075485",cloud:"#4E5D68",rain:"#21303C"}[w.dataset.w]||"#075485" : document.querySelector(".sit-head")?"#EAEDE6" : {sun:"#085585",cloud:"#46535C",rain:"#1B252D",gold:"#71333D",night:"#071D50"}[h?.dataset.l||"sun"]; }
