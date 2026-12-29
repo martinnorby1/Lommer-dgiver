@@ -43,7 +43,7 @@ let stored=null;const localStorage={setItem:(k,v)=>stored=v,removeItem:()=>store
 planHome();for(const id of ["free","gross","hours","loss","paid","cash","infl","liquid","all","ret","debt","house","con","growth","time","pay","rate","save","pen","plus"])assert.ok(get("plan27").innerHTML.includes('id="z'+id+'"'),id);save();assert.equal(stored,null);
 get("storage27").onclick();assert.ok(stored);assert.equal(persist,true);
 for(const [k,v] of Object.entries({free:4000,debt:1200000,plus:2,time:6,loss:5000,cash:10000,case:0}))get("z"+k).value=v;
-get("zcase").selectedIndex=0;
+assert.match(get("shock27").innerHTML,/Bekræft/);get("verify31").checked=true;get("zcase").selectedIndex=0;
 get("plan27").input();
 assert.match(get("shock27").innerHTML,/-3.000/);
 assert.match(get("shock27").innerHTML,/8.000/);
@@ -66,5 +66,5 @@ for(const [v,kids,salary,cost,expected] of [[1,0,26000,9000,17000],[2,2,52000,16
 }
 reset27();current="bolig";Object.assign(S,{voksne:2,loen1:45000,loen2:35000,pris:3500000,opsparing:400000,boern:2,andre:16000});
 for(const k of fastFields.bolig.split(" "))K()[k]=true;
-fillGaps("bolig");assert.equal(T.bolig.calc().tone,"stop");S.andre=9000;S.boern=0;assert.equal(T.bolig.calc().tone,"obs");
+fillGaps("bolig");assert.equal(T.bolig.calc().tone,"stop");S.vis={bolig:1};assert.equal(status31("loen"),"Ikke gennemført");assert.equal(status31("bolig"),"Foreløbigt overslag");assert.equal(housing31().length,3);assert.equal(housing31()[1].right-housing31()[1].left,2207);assert.ok(coverage31("bolig").pct<100);console.log(housing31());S.andre=9000;S.boern=0;assert.equal(T.bolig.calc().tone,"obs");
 console.log(nTests+' scenarier og særskilte kontroller OK');`,ctx,{timeout:10000});
