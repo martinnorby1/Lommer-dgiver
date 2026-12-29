@@ -37,10 +37,10 @@ assert.equal(suggestion27("løn 48.000 kr.","loen").amount,48000);
 assert.equal(suggestion27("hus til 2 eller 3 mio.","bolig"),null);
 reset27();rens();
 const elements={};
-document.getElementById=k=>elements[k]??={value:0,selectedIndex:0,validity:{valid:true},addEventListener:(key,fn)=>elements[k][key]=fn,querySelector:()=>({})};
+document.getElementById=k=>elements[k]??={querySelectorAll:()=>[],checked:k==="manual28",value:0,selectedIndex:0,validity:{valid:true},addEventListener:(key,fn)=>elements[k][key]=fn,querySelector:()=>({})};
 const get=k=>document.getElementById(k);
 let stored=null;const localStorage={setItem:(k,v)=>stored=v,removeItem:()=>stored=null};
-planHome();save();assert.equal(stored,null);
+planHome();for(const id of ["free","gross","hours","loss","paid","cash","infl","liquid","all","ret","debt","house","con","growth","time","pay","rate","save","pen","plus"])assert.ok(get("plan27").innerHTML.includes('id="z'+id+'"'),id);save();assert.equal(stored,null);
 get("storage27").onclick();assert.ok(stored);assert.equal(persist,true);
 for(const [k,v] of Object.entries({free:4000,debt:1200000,plus:2,time:6,loss:5000,cash:10000,case:0}))get("z"+k).value=v;
 get("zcase").selectedIndex=0;
@@ -53,4 +53,18 @@ for(const id in T){
  S.vis={[id]:1};assert.equal(tips27().length,3);planHome();assert.ok(get("plan27").innerHTML.includes("Martins tre råd"));
  for(const k of needed(id))assert.ok(fmtVal(k)!=null,k);
 }
+assert.equal(risk28(45000,0,37).grant,22515);
+assert.ok(Math.abs(risk28(45000,1,37).grant-5195*52/12)<.001);
+assert.equal(suggestion27("jeg tjener 48.000 om året efter skat","loen"),null);
+assert.equal(suggestion27("jeg har 8.000 udbetalt","loen"),null);
+assert.equal(findQ("jeg har 350.000 i udbetaling til hus")[0],"bolig");
+assert.equal(findQ("jeg sparer 2000 om måneden")[0],"opsparing");
+for(const [v,kids,salary,cost,expected] of [[1,0,26000,9000,17000],[2,2,52000,16000,36000],[2,0,40000,12000,28000]]){
+ reset27();Object.assign(S,{voksne:v,boern:kids,boligUdg:cost,transport:0,boernUdg:0,mad:0,gaeldMd:0,fasteUdg:0});
+ assert.equal(salary-budgetTal().udg,expected);
+ assert.equal(krav(),v===1?6500:kids?16000:10000);
+}
+reset27();current="bolig";Object.assign(S,{voksne:2,loen1:45000,loen2:35000,pris:3500000,opsparing:400000,boern:2,andre:16000});
+for(const k of fastFields.bolig.split(" "))K()[k]=true;
+fillGaps("bolig");assert.equal(T.bolig.calc().tone,"stop");S.andre=9000;S.boern=0;assert.equal(T.bolig.calc().tone,"obs");
 console.log(nTests+' scenarier og særskilte kontroller OK');`,ctx,{timeout:10000});
